@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>E-Resume RS - Universitas Esa Unggul</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- KONFIRMASI MODAL -->
+<div class="confirm-modal-overlay" id="confirmModal">
+  <div class="confirm-modal">
+    <h6 id="confirmTitle">Konfirmasi</h6>
+    <p id="confirmMsg">Apakah Anda yakin?</p>
+    <div class="cm-btns">
+      <button class="btn-outline-custom btn-sm-custom" onclick="closeConfirm()">Batal</button>
+      <button class="btn-danger-custom btn-sm-custom" id="confirmYesBtn">Ya, Lanjutkan</button>
+    </div>
+  </div>
+</div>
+
+<!-- ICD MODAL -->
+<div class="icd-modal-overlay" id="icdModal">
+  <div class="icd-modal">
+    <div class="icd-modal-header">
+      <h6><i class="fas fa-search me-2" style="color:var(--primary)"></i>Cari Kode ICD</h6>
+      <button class="icd-modal-close" onclick="closeICDModal()"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="icd-modal-tabs">
+      <div class="icd-modal-tab active" data-tab="icd10" onclick="switchICDTab('icd10')">ICD-10 (Diagnosis)</div>
+      <div class="icd-modal-tab" data-tab="icd9" onclick="switchICDTab('icd9')">ICD-9-CM (Prosedur)</div>
+    </div>
+    <div class="icd-modal-search">
+      <i class="fas fa-search search-icon"></i>
+      <input type="text" id="icdSearchInput" placeholder="Ketik kode atau nama penyakit/prosedur..." oninput="searchICD()">
+    </div>
+    <div class="icd-modal-body" id="icdModalBody"></div>
+    <div class="icd-modal-footer"><span id="icdResultCount">0 hasil ditemukan</span><span>Klik baris untuk memilih</span></div>
+  </div>
+</div>
+
+<!-- ========== PRINT AREA (TERSEMBUNYI, MUNCUL SAAT CETAK) ========== -->
+<div id="printArea"></div>
+
+<!-- LOGIN PAGE -->
+<div class="login-page" id="loginPage">
+  <div class="login-left">
+    <div class="login-left-content">
+      <img src="https://z-cdn-media.chatglm.cn/files/34604a4f-91e7-46e2-b2a9-531f3cf283ff.png?auth_key=1882823541-9a6c09f8cdb04bb397908bd5d185724b-0-410b194b9ee967d74ab81c7e8b6316e2" alt="Logo" class="login-logo">
+      <h1>E-Resume RS</h1>
+      <p>Sistem Informasi Resume Medis Elektronik dengan Tanda Tangan Digital dan Pemetaan Spasial. Universitas Esa Unggul.</p>
+      <div class="login-features">
+        <div class="login-feature"><i class="fas fa-signature"></i><span>Menjamin keaslian resume medis melalui validasi digital</span></div>
+        <div class="login-feature"><i class="fas fa-print"></i><span>Dokumen resmi dengan autentikasi dokter dan waktu penerbitan.</span></div>
+        <div class="login-feature"><i class="fas fa-map-marked-alt"></i><span>Visualisasi Sebaran Pasien</span></div>
+        <div class="login-feature"><i class="fas fa-chart-pie"></i><span>Statistik pasien, diagnosis, wilayah, dan laporan otomatis.</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="login-right">
+    <div class="login-form-wrap">
+      <h2>Selamat Datang</h2>
+      <p class="subtitle">Masuk ke sistem E-Resume RS</p>
+      <div class="login-error" id="loginError"><i class="fas fa-exclamation-circle"></i><span>Username atau password salah</span></div>
+      <form id="loginForm" onsubmit="return handleLogin(event)">
+        <div class="login-field"><label>Username</label><div class="input-wrap"><i class="fas fa-user"></i><input type="text" id="loginUser" placeholder="Masukkan username" required autocomplete="off"></div></div>
+        <div class="login-field"><label>Password</label><div class="input-wrap"><i class="fas fa-lock"></i><input type="password" id="loginPass" placeholder="Masukkan password" required></div></div>
+        <div class="login-remember"><label><input type="checkbox" checked> Ingat saya</label><a href="javascript:void(0)" onclick="showToast('Hubungi administrator untuk reset password','warning')">Lupa password?</a></div>
+        <button type="submit" class="login-btn"><i class="fas fa-sign-in-alt me-2"></i>Masuk</button>
+      </form>
+      <p style="text-align:center;margin-top:24px;font-size:12.5px;color:var(--gray-400)">Demo: admin / admin123</p>
+    </div>
+  </div>
+</div>
+
+<!-- APP CONTAINER -->
+<div id="appContainer" style="display:none">
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-brand">
+   <img src="https://z-cdn-media.chatglm.cn/files/cbf585b6-b182-4c55-939b-5906e9235695.png?auth_key=1882287745-d03f5f73ae2248fcb3097dacf63abe29-0-7413753eecc79dcf2739d4f961d918a1" alt="Esa Unggul" class="side-logo-text">
+    <div style="display:flex; align-items:center; justify-content:center; height:38px; width:38px; background-color:rgba(255,255,255,0.15); border-radius:6px; flex-shrink:0;"><i class="fas fa-hospital" style="color:#fff; font-size:20px;"></i></div>
+    <div class="sidebar-brand-text"><span class="rs-name">E-Resume RS</span><span class="sys-name">Universitas Esa Unggul</span></div>
+  </div>
+  <div class="sidebar-toggle" id="sidebarToggle" title="Toggle Sidebar"><i class="fas fa-chevron-left"></i></div>
+  <nav class="sidebar-nav" id="sidebarNav">
+    <div class="nav-section-title">Menu Utama</div>
+    <div class="nav-item"><a class="nav-link-sidebar active" href="javascript:void(0)" data-page="dashboard"><i class="fas fa-th-large"></i><span>Dashboard</span></a></div>
+    <div class="nav-item"><a class="nav-link-sidebar" href="javascript:void(0)" data-page="pendaftaran"><i class="fas fa-user-plus"></i><span>Pendaftaran Pasien</span></a></div>
+    <div class="nav-item"><a class="nav-link-sidebar" href="javascript:void(0)" data-page="data-pasien"><i class="fas fa-users"></i><span>Data Pasien</span></a></div>
+    <div class="nav-section-title">Resume Medis</div>
+    <div class="nav-item"><a class="nav-link-sidebar" href="javascript:void(0)" data-page="resume"><i class="fas fa-file-medical-alt"></i><span>Resume Medis</span></a></div>
+    <div class="nav-item"><a class="nav-link-sidebar" href="javascript:void(0)" data-page="rekap"><i class="fas fa-table"></i><span>Rekap Resume</span></a></div>
+    <div class="nav-item"><a class="nav-link-sidebar" href="javascript:void(0)" data-page="verifikasi"><i class="fas fa-check-double"></i><span>Verifikasi Resume</span></a></div>
+    <div class="nav-section-title">Laporan & Lainnya</div>
+    <div class="nav-item"><a class="nav-link-sidebar" href="javascript:void(0)" data-page="laporan"><i class="fas fa-map-marked-alt"></i><span>Laporan Pemetaan</span></a></div>
+    <div class="nav-item"><a class="nav-link-sidebar" href="javascript:void(0)" data-page="validasi"><i class="fas fa-qrcode"></i><span>Validasi TTD</span></a></div>
+    <div class="nav-item"><a class="nav-link-sidebar" href="javascript:void(0)" data-page="pengaturan"><i class="fas fa-cog"></i><span>Pengaturan</span></a></div>
+  </nav>
+  <div class="sidebar-footer"><a class="nav-link-sidebar" href="javascript:void(0)" id="logoutBtn"><i class="fas fa-sign-out-alt"></i><span>Logout</span></a></div>
+</aside>
+
+<div class="main-wrapper" id="mainWrapper">
+  <header class="topbar no-print">
+    <div class="topbar-left">
+      <button class="btn btn-sm d-lg-none me-2" id="mobileMenuBtn" style="border:1.5px solid var(--gray-300);border-radius:8px;padding:4px 10px"><i class="fas fa-bars"></i></button>
+      <h5 id="pageTitle">Dashboard</h5>
+    </div>
+    <div class="topbar-right">
+      <div class="topbar-datetime d-none d-md-block"><div class="time" id="clockTime">--:--:--</div><div id="clockDate">--</div></div>
+      <div class="topbar-notif" title="Notifikasi" onclick="showToast('Tidak ada notifikasi baru','warning')"><i class="fas fa-bell"></i><span class="badge-dot"></span></div>
+      <div class="topbar-user"><div class="topbar-avatar" id="topbarAvatar">AD</div><div class="topbar-user-info"><div class="name" id="topbarName">Admin</div><div class="role" id="topbarRole">Administrator</div></div></div>
+    </div>
+  </header>
+
+  <main class="content">
+    <!-- ==================== DASHBOARD ==================== -->
+    <div class="page active" id="page-dashboard">
+      <div class="row g-3 mb-4">
+        <div class="col-xl col-md-4 col-6"><div class="stat-card blue"><div class="stat-icon"><i class="fas fa-users"></i></div><div class="stat-value" id="statTotal">0</div><div class="stat-label">Total Pasien</div></div></div>
+        <div class="col-xl col-md-4 col-6"><div class="stat-card purple"><div class="stat-icon"><i class="fas fa-file-medical"></i></div><div class="stat-value" id="statResume">0</div><div class="stat-label">Total Resume</div></div></div>
+        <div class="col-xl col-md-4 col-6"><div class="stat-card green"><div class="stat-icon"><i class="fas fa-check-circle"></i></div><div class="stat-value" id="statLengkap">0</div><div class="stat-label">Resume Lengkap</div></div></div>
+        <div class="col-xl col-md-4 col-6"><div class="stat-card red"><div class="stat-icon"><i class="fas fa-times-circle"></i></div><div class="stat-value" id="statBelum">0</div><div class="stat-label">Belum Lengkap</div></div></div>
+        <div class="col-xl col-md-4 col-6"><div class="stat-card yellow"><div class="stat-icon"><i class="fas fa-clock"></i></div><div class="stat-value" id="statWaiting">0</div><div class="stat-label">Menunggu Verifikasi</div></div></div>
+      </div>
+      <div class="row g-3 mb-4">
+        <div class="col-lg-7"><div class="card"><div class="card-header"><i class="fas fa-chart-bar me-2" style="color:var(--primary)"></i>Top 10 Diagnosis</div><div class="card-body"><canvas id="chartDiagnosis" height="260"></canvas></div></div></div>
+        <div class="col-lg-5"><div class="card"><div class="card-header"><i class="fas fa-chart-pie me-2" style="color:var(--primary)"></i>Status Resume</div><div class="card-body d-flex justify-content-center"><canvas id="chartKelengkapan" height="260"></canvas></div></div></div>
+      </div>
+      <div class="row g-3">
+        <div class="col-lg-7"><div class="card"><div class="card-header"><i class="fas fa-chart-line me-2" style="color:var(--primary)"></i>Pasien per Bulan (2025)</div><div class="card-body"><canvas id="chartBulanan" height="220"></canvas></div></div></div>
+        <div class="col-lg-5"><div class="card"><div class="card-header"><i class="fas fa-bolt me-2" style="color:var(--warning)"></i>Aktivitas Terbaru</div><div class="card-body" style="max-height:300px;overflow-y:auto" id="activityList"><div class="text-center text-muted py-4" style="font-size:13px">Belum ada aktivitas</div></div></div></div>
+      </div>
+    </div>
+
+    <!-- ==================== PENDAFTARAN ==================== -->
+    <div class="page" id="page-pendaftaran">
+      <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center"><span><i class="fas fa-user-plus me-2" style="color:var(--primary)"></i>Form Pendaftaran Pasien Baru</span><span class="badge-status badge-draft"><i class="fas fa-info-circle"></i> Form Bertahap</span></div>
+        <div class="card-body">
+          <div class="step-progress" id="stepProgress">
+            <div class="step-item active" data-step="1"><div class="step-circle">1</div><div class="step-label">Identitas Pasien</div></div><div class="step-line"></div>
+            <div class="step-item" data-step="2"><div class="step-circle">2</div><div class="step-label">Pendidikan & Pekerjaan</div></div><div class="step-line"></div>
+            <div class="step-item" data-step="3"><div class="step-circle">3</div><div class="step-label">Alamat & Kontak</div></div><div class="step-line"></div>
+            <div class="step-item" data-step="4"><div class="step-circle">4</div><div class="step-label">Data Kunjungan</div></div>
+          </div>
+          <div id="stepContent1"><div class="row g-3">
+            <div class="col-md-4"><label class="form-label-custom">No. Rekam Medis</label><input type="text" class="form-control" id="regRM" readonly style="background:var(--gray-100)"></div>
+            <div class="col-md-8"><label class="form-label-custom mandatory">Nama Pasien</label><input type="text" class="form-control" id="regNama" placeholder="Nama lengkap pasien"></div>
+            <div class="col-md-4"><label class="form-label-custom mandatory">NIK</label><input type="text" class="form-control" id="regNIK" placeholder="16 digit NIK" maxlength="16" oninput="this.value=this.value.replace(/\D/g,'')"></div>
+            <div class="col-md-4"><label class="form-label-custom mandatory">Tanggal Lahir</label><input type="date" class="form-control" id="regTglLahir"></div>
+            <div class="col-md-4"><label class="form-label-custom mandatory">Jenis Kelamin</label><select class="form-select" id="regJK"><option value="">Pilih...</option><option value="Laki-laki">Laki-laki</option><option value="Perempuan">Perempuan</option></select></div>
+          </div></div>
+          <div id="stepContent2" style="display:none"><div class="row g-3">
+            <div class="col-md-4"><label class="form-label-custom mandatory">Pendidikan</label><select class="form-select" id="regPendidikan"><option value="">Pilih...</option><option>Tidak Sekolah</option><option>SD</option><option>SMP</option><option>SMA/SMK</option><option>D3</option><option>S1</option><option>S2</option></select></div>
+            <div class="col-md-4"><label class="form-label-custom mandatory">Status Perkawinan</label><select class="form-select" id="regNikah"><option value="">Pilih...</option><option>Belum Kawin</option><option>Kawin</option><option>Cerai Hidup</option><option>Cerai Mati</option></select></div>
+            <div class="col-md-4"><label class="form-label-custom mandatory">Pekerjaan</label><input type="text" class="form-control" id="regPekerjaan" placeholder="Pekerjaan pasien"></div>
+          </div></div>
+          <div id="stepContent3" style="display:none"><div class="row g-3">
+            <div class="col-md-12"><label class="form-label-custom mandatory">Alamat Lengkap</label><textarea class="form-control" id="regAlamat" rows="3" placeholder="Jalan, RT/RW, Kelurahan, Kecamatan, Kota/Kabupaten"></textarea></div>
+            <div class="col-md-4"><label class="form-label-custom mandatory">Nomor Telepon</label><input type="text" class="form-control" id="regTelp" placeholder="08xxxxxxxxxx" oninput="this.value=this.value.replace(/\D/g,'')"></div>
+          </div></div>
+          <div id="stepContent4" style="display:none"><div class="row g-3">
+            <div class="col-md-3"><label class="form-label-custom mandatory">Tanggal Masuk</label><input type="date" class="form-control" id="regTglMasuk"></div>
+            <div class="col-md-3"><label class="form-label-custom">Tanggal Keluar</label><input type="date" class="form-control" id="regTglKeluar"></div>
+            <div class="col-md-3"><label class="form-label-custom mandatory">Poliklinik</label><select class="form-select" id="regPoli"><option value="">Pilih...</option><option>IGD</option><option>Poli Umum</option><option>Poli Internal</option><option>Poli Anak</option><option>Poli Bedah</option><option>Poli Obgyn</option><option>Rawat Inap</option></select></div>
+            <div class="col-md-3"><label class="form-label-custom mandatory">Dokter</label><select class="form-select" id="regDokter"><option value="">Pilih...</option></select></div>
+            <div class="col-md-3"><label class="form-label-custom">Cara Bayar</label><select class="form-select" id="regBayar"><option value="">Pilih...</option><option>Umum/Pribadi</option><option>BPJS Kesehatan</option><option>Asuransi</option></select></div>
+            <div class="col-md-3"><label class="form-label-custom">Ruang Rawat</label><input type="text" class="form-control" id="regRuang" placeholder="Contoh: Anggrek 3"></div>
+          </div></div>
+          <div class="d-flex justify-content-between mt-4 pt-3 border-top">
+            <button class="btn-outline-custom" id="prevStepBtn" style="display:none" onclick="prevStep()"><i class="fas fa-arrow-left"></i> Sebelumnya</button>
+            <div class="ms-auto d-flex gap-2">
+              <button class="btn-outline-custom" type="button" onclick="resetRegForm()"><i class="fas fa-undo"></i> Reset</button>
+              <button class="btn-primary-custom" id="nextStepBtn" type="button" onclick="nextStep()">Selanjutnya <i class="fas fa-arrow-right"></i></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== DATA PASIEN ==================== -->
+    <div class="page" id="page-data-pasien">
+      <div class="filter-bar">
+        <div class="form-group"><label>Cari Pasien</label><input type="text" class="form-control" id="searchPasien" placeholder="Nama / No. RM" onkeydown="if(event.key==='Enter')loadPasienTable()"></div>
+        <div class="form-group" style="min-width:160px"><label>Status Resume</label><select class="form-select" id="filterStatus"><option value="">Semua Status</option><option value="Lengkap">Lengkap</option><option value="Draft">Draft</option><option value="Menunggu Verifikasi">Menunggu Verifikasi</option></select></div>
+        <div class="form-group" style="min-width:auto;flex:0"><label>&nbsp;</label><button class="btn-primary-custom w-100" type="button" onclick="loadPasienTable()"><i class="fas fa-search"></i> Filter</button></div>
+      </div>
+      <div class="card"><div class="card-body p-0"><div class="table-responsive"><table class="table-modern"><thead><tr><th>No. RM</th><th>Nama Pasien</th><th>Tgl Lahir</th><th>JK</th><th>Poli</th><th>Dokter</th><th>Status</th><th class="text-center">Aksi</th></tr></thead><tbody id="tblPasien"></tbody></table></div></div><div class="card-body"><span class="text-muted" style="font-size:13px" id="pasienInfo">Menampilkan 0 data</span></div></div>
+    </div>
+
+    <!-- ==================== RESUME LIST ==================== -->
+    <div class="page" id="page-resume">
+      <div class="filter-bar">
+        <div class="form-group"><label>Cari</label><input type="text" class="form-control" id="resumeSearch" placeholder="No. RM / Nama" onkeydown="if(event.key==='Enter')loadResumeList()"></div>
+        <div class="form-group" style="min-width:160px"><label>Status</label><select class="form-select" id="resumeFilterStatus"><option value="">Semua</option><option value="Lengkap">Lengkap</option><option value="Draft">Draft</option><option value="Menunggu Verifikasi">Menunggu Verifikasi</option></select></div>
+        <div class="form-group" style="min-width:auto;flex:0"><label>&nbsp;</label><button class="btn-primary-custom w-100" type="button" onclick="loadResumeList()"><i class="fas fa-search"></i> Cari</button></div>
+      </div>
+      <div class="card"><div class="card-body p-0"><div class="table-responsive"><table class="table-modern"><thead><tr><th>No. RM</th><th>Nama</th><th>Tgl Masuk</th><th>Tgl Keluar</th><th>Diagnosis Utama</th><th>DPJP</th><th>Status</th><th class="text-center">Aksi</th></tr></thead><tbody id="tblResume"></tbody></table></div></div></div>
+    </div>
+
+    <!-- ==================== EDIT RESUME ==================== -->
+    <div class="page" id="page-edit-resume">
+      <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2 no-print">
+        <h6 class="mb-0 fw-bold" id="editResumeTitle">Resume Medis</h6>
+        <div class="d-flex gap-2 flex-wrap">
+          <button class="btn-warning-custom btn-sm-custom" type="button" onclick="submitForVerification()"><i class="fas fa-paper-plane"></i> Ajukan Verifikasi</button>
+          <button class="btn-success-custom btn-sm-custom" type="button" onclick="saveResume('Lengkap')"><i class="fas fa-save"></i> Simpan Lengkap</button>
+          <button class="btn-primary-custom btn-sm-custom" type="button" onclick="saveResume('Draft')"><i class="fas fa-file-alt"></i> Simpan Draft</button>
+          <button class="btn-print-custom btn-sm-custom" type="button" onclick="printResume()"><i class="fas fa-print"></i> Cetak</button>
+          <button class="btn-outline-custom btn-sm-custom" type="button" onclick="navigateTo('resume')"><i class="fas fa-arrow-left"></i> Kembali</button>
+        </div>
+      </div>
+      <div class="row g-3">
+        <div class="col-lg-8">
+          <div class="card mb-3"><div class="section-header-resume"><i class="fas fa-user"></i>A. Identitas Pasien</div><div class="card-body"><div class="row g-3">
+            <div class="col-md-4"><label class="form-label-custom">No. Rekam Medis</label><input type="text" class="form-control" id="resRM" readonly style="background:var(--gray-100)"></div>
+            <div class="col-md-8"><label class="form-label-custom">Nama Pasien</label><input type="text" class="form-control" id="resNama" readonly style="background:var(--gray-100)"></div>
+            <div class="col-md-4"><label class="form-label-custom">Tanggal Lahir</label><input type="text" class="form-control" id="resTglLahir" readonly style="background:var(--gray-100)"></div>
+            <div class="col-md-4"><label class="form-label-custom">Jenis Kelamin</label><input type="text" class="form-control" id="resJK" readonly style="background:var(--gray-100)"></div>
+            <div class="col-md-4"><label class="form-label-custom">Alamat</label><input type="text" class="form-control" id="resAlamat" readonly style="background:var(--gray-100)"></div>
+          </div></div></div>
+          <div class="card mb-3"><div class="section-header-resume"><i class="fas fa-hospital"></i>B. Administrasi Pelayanan</div><div class="card-body"><div class="row g-3">
+            <div class="col-md-3"><label class="form-label-custom mandatory">Tanggal Masuk</label><input type="date" class="form-control" id="resTglMasuk" onchange="hitungLamaRawat()"></div>
+            <div class="col-md-3"><label class="form-label-custom">Tanggal Keluar</label><input type="date" class="form-control" id="resTglKeluar" onchange="hitungLamaRawat()"></div>
+            <div class="col-md-2"><label class="form-label-custom">Lama Dirawat</label><input type="text" class="form-control" id="resLamaRawat" readonly style="background:var(--gray-100)" placeholder="- hari"></div>
+            <div class="col-md-4"><label class="form-label-custom mandatory">Ruang Rawat</label><input type="text" class="form-control" id="resRuang" placeholder="Ruang rawat"></div>
+            <div class="col-md-3"><label class="form-label-custom mandatory">DPJP Utama</label><select class="form-select" id="resDPJP" onchange="autoFillSIP()"><option value="">Pilih...</option></select></div>
+            <div class="col-md-3"><label class="form-label-custom">Rawat Bersama</label><select class="form-select" id="resRawatBersama"><option value="Tidak">Tidak</option><option value="Ya">Ya</option></select></div>
+            <div class="col-md-3"><label class="form-label-custom mandatory">Cara Masuk</label><select class="form-select" id="resCaraMasuk"><option value="">Pilih...</option><option>IGD</option><option>Rujukan</option><option>Poliklinik</option></select></div>
+            <div class="col-md-3"><label class="form-label-custom">Cara Bayar</label><input type="text" class="form-control" id="resBayar" readonly style="background:var(--gray-100)"></div>
+          </div></div></div>
+          <div class="card mb-3"><div class="section-header-resume"><i class="fas fa-clipboard-list"></i>C. Diagnosa Masuk</div><div class="card-body">
+            <div class="row g-2 mb-2"><div class="col-md-1" style="padding-top:8px;font-weight:600">1.</div><div class="col-md-11"><input type="text" class="form-control" id="resDiagMasuk1" placeholder="Diagnosa masuk utama"></div></div>
+            <div class="row g-2 mb-2"><div class="col-md-1" style="padding-top:8px;font-weight:600">2.</div><div class="col-md-11"><input type="text" class="form-control" id="resDiagMasuk2" placeholder="Diagnosa masuk sekunder"></div></div>
+            <div class="row g-2"><div class="col-md-1" style="padding-top:8px;font-weight:600">3.</div><div class="col-md-11"><input type="text" class="form-control" id="resDiagMasuk3" placeholder="Diagnosa masuk lainnya"></div></div>
+          </div></div>
+          <div class="card mb-3"><div class="section-header-resume"><i class="fas fa-stethoscope"></i>D. Data Klinis</div><div class="card-body">
+            <div class="row g-3 mb-3">
+              <div class="col-md-12"><label class="form-label-custom mandatory">Ringkasan Riwayat Penyakit</label><textarea class="form-control" id="resRiwayat" rows="2" placeholder="Riwayat penyakit sekarang dan dahulu"></textarea></div>
+              <div class="col-md-12"><label class="form-label-custom mandatory">Pemeriksaan Fisik</label><textarea class="form-control" id="resFisik" rows="2" placeholder="Hasil pemeriksaan fisik"></textarea></div>
+            </div>
+            <div class="row g-3 mb-3">
+              <div class="col-md-3 col-6"><label class="form-label-custom mandatory">TD</label><input type="text" class="form-control" id="resTD" placeholder="120/80 mmHg"></div>
+              <div class="col-md-3 col-6"><label class="form-label-custom mandatory">Nadi</label><input type="text" class="form-control" id="resNadi" placeholder="80 x/mnt"></div>
+              <div class="col-md-3 col-6"><label class="form-label-custom mandatory">Suhu</label><input type="text" class="form-control" id="resSuhu" placeholder="36.5 C"></div>
+              <div class="col-md-3 col-6"><label class="form-label-custom mandatory">Respirasi</label><input type="text" class="form-control" id="resRR" placeholder="20 x/mnt"></div>
+              <div class="col-md-3 col-6"><label class="form-label-custom">SpO2</label><input type="text" class="form-control" id="resSpO2" placeholder="98 %"></div>
+            </div>
+            <div class="row g-3">
+              <div class="col-md-12"><label class="form-label-custom">Laboratorium</label><textarea class="form-control" id="resLab" rows="2" placeholder="Hasil pemeriksaan laboratorium"></textarea></div>
+              <div class="col-md-12"><label class="form-label-custom">Penunjang Lain</label><textarea class="form-control" id="resPenunjang" rows="2" placeholder="Rontgen, USG, CT Scan, dll"></textarea></div>
+            </div>
+          </div></div>
+          <div class="card mb-3"><div class="section-header-resume"><i class="fas fa-diagnoses"></i>E. Diagnosa Akhir</div><div class="card-body">
+            <div class="row g-3 mb-2">
+              <div class="col-md-5"><label class="form-label-custom mandatory">Diagnosa Utama</label><input type="text" class="form-control" id="resDiagUtama" placeholder="Diagnosa utama"></div>
+              <div class="col-md-3"><label class="form-label-custom mandatory">Kode ICD</label><div class="icd-input-wrap"><input type="text" class="form-control" id="resDiagUtamaICD" placeholder="Klik cari" readonly><button class="icd-search-btn" type="button" onclick="openICDModal('icd10','resDiagUtamaICD','resDiagUtama')"><i class="fas fa-search"></i></button></div></div>
+            </div>
+            <div id="diagSekunderContainer"></div>
+            <button class="btn-add-row mt-2 mb-2" type="button" onclick="addDiagSekunder()"><i class="fas fa-plus"></i> Tambah Diagnosa Sekunder</button>
+          </div></div>
+          <div class="card mb-3"><div class="section-header-resume"><i class="fas fa-procedures"></i>F. Prosedur / Operasi</div><div class="card-body">
+            <div id="tindakanContainer"></div>
+            <button class="btn-add-row mt-2 mb-2" type="button" onclick="addTindakan()"><i class="fas fa-plus"></i> Tambah Prosedur / Operasi</button>
+          </div></div>
+          <div class="card mb-3"><div class="section-header-resume"><i class="fas fa-pills"></i>G. Pengobatan & Kondisi Pulang</div><div class="card-body">
+            <div class="row g-3 mb-3"><div class="col-md-12"><label class="form-label-custom mandatory">Pengobatan Selama Dirawat</label><textarea class="form-control" id="resPengobatan" rows="3" placeholder="Terapi/pengobatan yang diberikan"></textarea></div></div>
+            <div class="row g-3 mb-3"><div class="col-md-12"><label class="form-label-custom mandatory">Kondisi Pulang</label>
+              <div class="radio-group">
+                <label><input type="radio" name="kondisiPulang" value="Diijinkan Pulang"> Diijinkan Pulang</label>
+                <label><input type="radio" name="kondisiPulang" value="Sembuh"> Sembuh</label>
+                <label><input type="radio" name="kondisiPulang" value="Tidak Berubah"> Tidak Berubah</label>
+                <label><input type="radio" name="kondisiPulang" value="Memburuk"> Memburuk</label>
+                <label><input type="radio" name="kondisiPulang" value="Meninggal"> Meninggal</label>
+              </div>
+            </div></div>
+            <div class="row g-3 mb-3"><div class="col-md-12"><label class="form-label-custom mandatory">Cara Pulang</label>
+              <div class="radio-group">
+                <label><input type="radio" name="caraPulang" value="Diijinkan Pulang"> Diijinkan Pulang</label>
+                <label><input type="radio" name="caraPulang" value="Dirujuk"> Dirujuk</label>
+                <label><input type="radio" name="caraPulang" value="Atas Permintaan Sendiri"> Atas Permintaan Sendiri</label>
+                <label><input type="radio" name="caraPulang" value="Meninggal"> Meninggal</label>
+                <label><input type="radio" name="caraPulang" value="Melarikan Diri"> Melarikan Diri</label>
+              </div>
+            </div></div>
+            <div class="row g-3"><div class="col-md-12"><label class="form-label-custom">Instruksi Pulang</label><textarea class="form-control" id="resKondisiPulang" rows="2" placeholder="Instruksi/kondisi saat pulang"></textarea></div></div>
+          </div></div>
+          <div class="card mb-3"><div class="section-header-resume"><i class="fas fa-clipboard-check"></i>H. Tindak Lanjut</div><div class="card-body">
+            <div class="row g-3 mb-3"><div class="col-md-12"><label class="form-label-custom">Kontrol Ulang</label><input type="date" class="form-control" id="resKontrol"></div></div>
+            <div class="row g-3"><div class="col-md-12"><label class="form-label-custom">Tindak Lanjut / Edukasi</label><textarea class="form-control" id="resTindakLanjut" rows="2" placeholder="Instruksi tindak lanjut dan edukasi pasien"></textarea></div></div>
+          </div></div>
+        </div>
+        <div class="col-lg-4">
+          <div class="card mb-3"><div class="section-header-resume"><i class="fas fa-signature"></i>Tanda Tangan DPJP</div><div class="card-body">
+            <div class="row g-3 mb-3">
+              <div class="col-md-6"><label class="form-label-custom">Nama DPJP</label><input type="text" class="form-control" id="resNamaDPJP" readonly style="background:var(--gray-100)"></div>
+              <div class="col-md-6"><label class="form-label-custom">No. SIP</label><input type="text" class="form-control" id="resSIP" placeholder="No. SIP dokter"></div>
+            </div>
+            <div class="sig-canvas-wrap" id="sigWrap">
+              <canvas id="sigCanvas" width="400" height="180"></canvas>
+              <div class="sig-placeholder" id="sigPlaceholder">Klik dan geser untuk menandatangani</div>
+            </div>
+            <div class="sig-actions">
+              <button class="btn-outline-custom btn-sm-custom" type="button" onclick="clearSignature()"><i class="fas fa-eraser"></i> Hapus</button>
+              <span class="text-muted" style="font-size:12px;line-height:32px" id="sigStatus">Belum ditandatangani</span>
+            </div>
+          </div></div>
+          <div class="card mb-3"><div class="section-header-resume"><i class="fas fa-qrcode"></i>QR Code Validasi</div><div class="card-body">
+            <div class="qr-preview" id="qrPreview"><div id="qrCode"></div><span class="qr-label">Scan untuk validasi</span></div>
+            <button class="btn-primary-custom btn-sm-custom w-100 mt-3" type="button" onclick="generateQR()"><i class="fas fa-sync-alt"></i> Generate QR Code</button>
+          </div></div>
+          <div class="card mb-3" id="resumeInfoCard"><div class="section-header-resume"><i class="fas fa-info-circle"></i>Info Resume</div><div class="card-body">
+            <div class="validation-info">
+              <div class="vi-row"><span class="vi-label">Status</span><span class="vi-value" id="resInfoStatus">Draft</span></div>
+              <div class="vi-row"><span class="vi-label">Dibuat</span><span class="vi-value" id="resInfoCreated">-</span></div>
+              <div class="vi-row"><span class="vi-label">Diubah</span><span class="vi-value" id="resInfoModified">-</span></div>
+              <div class="vi-row"><span class="vi-label">TTD</span><span class="vi-value" id="resInfoSig">Belum</span></div>
+            </div>
+          </div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== REKAP RESUME ==================== -->
+    <div class="page" id="page-rekap">
+      <div class="filter-bar">
+        <div class="form-group"><label>Dari Tanggal</label><input type="date" class="form-control" id="rekapDari"></div>
+        <div class="form-group"><label>Sampai Tanggal</label><input type="date" class="form-control" id="rekapSampai"></div>
+        <div class="form-group" style="min-width:160px"><label>Poli</label><select class="form-select" id="rekapPoli"><option value="">Semua</option><option>IGD</option><option>Poli Umum</option><option>Poli Internal</option><option>Poli Anak</option><option>Poli Bedah</option><option>Poli Obgyn</option><option>Rawat Inap</option></select></div>
+        <div class="form-group" style="min-width:auto;flex:0"><label>&nbsp;</label><button class="btn-primary-custom w-100" type="button" onclick="loadRekap()"><i class="fas fa-search"></i> Tampilkan</button></div>
+      </div>
+      <div class="card"><div class="card-body p-0"><div class="table-responsive"><table class="table-modern"><thead><tr><th>No</th><th>No. RM</th><th>Nama</th><th>Tgl Masuk</th><th>Poli</th><th>Diagnosis Utama</th><th>ICD</th><th>DPJP</th><th>Status</th><th class="text-center">Aksi</th></tr></thead><tbody id="tblRekap"></tbody></table></div></div><div class="card-body d-flex justify-content-between align-items-center"><span class="text-muted" style="font-size:13px" id="rekapInfo">0 data</span><button class="btn-success-custom btn-sm-custom" onclick="exportRekapExcel()"><i class="fas fa-file-excel"></i> Export Excel</button></div></div>
+    </div>
+
+    <!-- ==================== VERIFIKASI ==================== -->
+    <div class="page" id="page-verifikasi">
+      <div class="card mb-3"><div class="card-header"><i class="fas fa-check-double me-2" style="color:var(--primary)"></i>Daftar Resume Menunggu Verifikasi</div><div class="card-body p-0"><div class="table-responsive"><table class="table-modern"><thead><tr><th>No. RM</th><th>Nama</th><th>Tgl Masuk</th><th>Diagnosis</th><th>DPJP</th><th>TTD</th><th class="text-center">Aksi</th></tr></thead><tbody id="tblVerifikasi"></tbody></table></div></div></div>
+    </div>
+
+    <!-- ==================== LAPORAN PEMETAAN ==================== -->
+    <div class="page" id="page-laporan">
+      <div class="export-section">
+        <h5><i class="fas fa-map-marked-alt me-2" style="color:var(--primary)"></i>Export Data Pemetaan Spasial</h5>
+        <p>Download data pasien dalam format yang kompatibel dengan QGIS untuk analisis pemetaan spasial.</p>
+        <div class="export-btns">
+          <div class="export-btn" onclick="exportExcel()"><div class="eb-icon excel"><i class="fas fa-file-excel"></i></div><div class="eb-title">Excel (.xlsx)</div><div class="eb-desc">Data lengkap format spreadsheet</div></div>
+          <div class="export-btn" onclick="exportCSV()"><div class="eb-icon csv"><i class="fas fa-file-csv"></i></div><div class="eb-title">CSV (.csv)</div><div class="eb-desc">Format comma-separated values</div></div>
+          <div class="export-btn" onclick="exportQGIS()"><div class="eb-icon qgis"><i class="fas fa-globe-asia"></i></div><div class="eb-title">QGIS GeoCSV</div><div class="eb-desc">Dengan koordinat dummy untuk QGIS</div></div>
+        </div>
+      </div>
+      <div class="row g-3">
+        <div class="col-lg-6"><div class="card"><div class="card-header"><i class="fas fa-chart-bar me-2" style="color:var(--primary)"></i>Pasien per Poliklinik</div><div class="card-body"><canvas id="chartPoli" height="260"></canvas></div></div></div>
+        <div class="col-lg-6"><div class="card"><div class="card-header"><i class="fas fa-chart-pie me-2" style="color:var(--primary)"></i>Cara Bayar</div><div class="card-body d-flex justify-content-center"><canvas id="chartBayar" height="260"></canvas></div></div></div>
+      </div>
+    </div>
+
+    <!-- ==================== VALIDASI TTD ==================== -->
+    <div class="page" id="page-validasi">
+      <div class="card"><div class="card-body">
+        <div class="validation-card">
+          <div class="v-icon" id="validIcon" style="display:none"><i class="fas fa-check" id="validIconI"></i></div>
+          <h4 id="validTitle">Validasi Tanda Tangan Digital</h4>
+          <p class="text-muted" style="font-size:14px;margin-bottom:24px" id="validDesc">Masukkan kode QR atau No. Resume untuk memverifikasi keaslian tanda tangan digital pada resume medis.</p>
+          <div style="max-width:400px;margin:0 auto">
+            <div style="position:relative;margin-bottom:16px"><i class="fas fa-search" style="position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--gray-400)"></i><input type="text" class="form-control" id="validInput" placeholder="Masukkan No. Resume (contoh: RM-2025-001)" style="padding-left:40px" onkeydown="if(event.key==='Enter')validateQR()"></div>
+            <button class="btn-primary-custom w-100" onclick="validateQR()"><i class="fas fa-shield-alt"></i> Validasi</button>
+          </div>
+          <div class="validation-info" id="validResult" style="display:none;margin-top:32px"></div>
+        </div>
+      </div></div>
+    </div>
+
+    <!-- ==================== PENGATURAN ==================== -->
+    <div class="page" id="page-pengaturan">
+      <div class="row g-3">
+        <div class="col-lg-6">
+          <div class="settings-section">
+            <h6><i class="fas fa-hospital me-2" style="color:var(--primary)"></i>Informasi Rumah Sakit</h6>
+            <div class="row g-3">
+              <div class="col-md-12"><label class="form-label-custom">Nama RS</label><input type="text" class="form-control" id="setNamaRS" value="RS Universitas Esa Unggul"></div>
+              <div class="col-md-12"><label class="form-label-custom">Alamat</label><textarea class="form-control" id="setAlamatRS" rows="2">Jl. Arjuna Utara No.9, Tol Tomang, Kec. Grogol petamburan, Kota Jakarta Barat</textarea></div>
+              <div class="col-md-6"><label class="form-label-custom">Telepon</label><input type="text" class="form-control" id="setTelpRS" value="(021) 5678901"></div>
+              <div class="col-md-6"><label class="form-label-custom">Email</label><input type="text" class="form-control" id="setEmailRS" value="info@rs-ueu.ac.id"></div>
+            </div>
+          </div>
+          <div class="settings-section">
+            <h6><i class="fas fa-user-md me-2" style="color:var(--primary)"></i>Data Dokter</h6>
+            <div id="doctorList"></div>
+            <button class="btn-add-row mt-2" type="button" onclick="addDoctorRow()"><i class="fas fa-plus"></i> Tambah Dokter</button>
+          </div>
+        </div>
+        <div class="col-lg-6">
+          <div class="settings-section">
+            <h6><i class="fas fa-database me-2" style="color:var(--primary)"></i>Manajemen Data</h6>
+            <div class="d-flex flex-column gap-2">
+              <button class="btn-warning-custom" onclick="resetData()"><i class="fas fa-undo"></i> Reset ke Data Awal</button>
+              <button class="btn-danger-custom" onclick="clearAllData()"><i class="fas fa-trash"></i> Hapus Semua Data</button>
+            </div>
+            <p class="text-muted mt-3" style="font-size:12px">Data disimpan di localStorage browser. Pastikan backup sebelum mereset.</p>
+          </div>
+          <div class="settings-section">
+            <h6><i class="fas fa-info-circle me-2" style="color:var(--primary)"></i>Tentang Sistem</h6>
+            <div class="validation-info">
+              <div class="vi-row"><span class="vi-label">Aplikasi</span><span class="vi-value">E-Resume RS v2.0</span></div>
+              <div class="vi-row"><span class="vi-label">Pengembang</span><span class="vi-value">Universitas Esa Unggul</span></div>
+              <div class="vi-row"><span class="vi-label">Versi</span><span class="vi-value">2.0.0</span></div>
+              <div class="vi-row"><span class="vi-label">Total Pasien</span><span class="vi-value" id="setTotalPasien">0</span></div>
+              <div class="vi-row"><span class="vi-label">Total Resume</span><span class="vi-value" id="setTotalResume">0</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="d-flex justify-content-end mt-3"><button class="btn-success-custom" onclick="saveSettings()"><i class="fas fa-save"></i> Simpan Pengaturan</button></div>
+    </div>
+  </main>
+</div>
+</div>
+
+<script src="js/script.js"></script>
+</body>
+</html>
